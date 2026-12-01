@@ -1,7 +1,7 @@
 import React from 'react';
 import { PRESETS } from '../core/presets';
 import type { PresetId } from '../types';
-import { Play, UploadCloud, Monitor, Disc, Cpu } from 'lucide-react';
+import { Play, UploadCloud, Disc, Paperclip, Headphones, Terminal } from 'lucide-react';
 import { sound } from '../core/sound';
 
 interface StudioToolbarProps {
@@ -12,6 +12,42 @@ interface StudioToolbarProps {
   onCustomUpload: (code: string, name: string) => void;
 }
 
+const SAMPLE_SCRIPTS = [
+  {
+    label: 'VB6 Compound Growth',
+    filename: 'CompoundGrowth.bas',
+    code: `' Visual Basic 6.0 Currency Engine
+Dim principal As Currency
+Dim rate As Double
+Dim years As Double
+principal = 25000
+rate = 8.5
+years = 6
+futureValue = principal * (1 + rate / 100) ^ years`,
+  },
+  {
+    label: 'Pascal Kinetic Energy',
+    filename: 'KineticEnergy.pas',
+    code: `PROGRAM Kinetic;
+VAR
+  mass, velocity: Real;
+BEGIN
+  mass := 12;
+  velocity := 25;
+  joules := 0.5 * mass * (velocity ^ 2);
+END.`,
+  },
+  {
+    label: 'Flash Gravity Drop',
+    filename: 'GravityDrop.as',
+    code: `// ActionScript 2.0 Projectile
+var height:Number = 180;
+var gravity:Number = 9.81;
+impactTime = Sqrt((2 * height) / gravity);
+impactSpeed = gravity * impactTime;`,
+  },
+];
+
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   activePresetId,
   onSelectPreset,
@@ -20,10 +56,15 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onCustomUpload,
 }) => {
   const [showCustomModal, setShowCustomModal] = React.useState(false);
-  const [customInput, setCustomInput] = React.useState('');
-  const [customName, setCustomName] = React.useState('FinancialModel.bas');
+  const [customInput, setCustomInput] = React.useState(SAMPLE_SCRIPTS[0].code);
+  const [customName, setCustomName] = React.useState(SAMPLE_SCRIPTS[0].filename);
 
-  const presetList = Object.values(PRESETS);
+  const mainPresets = [
+    PRESETS['winamp-studio'],
+    PRESETS['clippy-focus'],
+    PRESETS['flash-physics'],
+    PRESETS['custom-sandbox'],
+  ];
   const activePreset = PRESETS[activePresetId];
 
   const handleCustomSubmit = () => {
@@ -33,18 +74,19 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   };
 
   return (
-    <div className="border-b border-zinc-800/80 bg-zinc-950 px-4 lg:px-6 py-2.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-      
-      {/* Left: Segmented Artifact Switcher */}
-      <div className="flex items-center gap-1.5 p-1 rounded-lg bg-zinc-900/90 border border-zinc-800">
-        {presetList.map((preset) => {
+    <div className="border-b border-zinc-800/80 bg-zinc-950 px-4 lg:px-6 py-2.5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+      {/* Left: Segmented Famous Dead-Tech Switcher */}
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-zinc-900/90 border border-zinc-800">
+        {mainPresets.map((preset) => {
           const isActive = preset.id === activePresetId;
           const Icon =
-            preset.id === 'pascal-logistics'
-              ? Cpu
-              : preset.id === 'vb6-finance'
-              ? Monitor
-              : Disc;
+            preset.id === 'winamp-studio'
+              ? Headphones
+              : preset.id === 'clippy-focus'
+              ? Paperclip
+              : preset.id === 'flash-physics'
+              ? Disc
+              : Terminal;
 
           return (
             <button
@@ -62,7 +104,9 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
               <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-purple-400' : 'text-zinc-500'}`} />
               <div className="flex items-baseline gap-1.5">
                 <span>{preset.name}</span>
-                <span className="text-[10px] font-mono text-zinc-500">'{preset.year.toString().slice(-2)}</span>
+                <span className="text-[10px] font-mono text-zinc-500">
+                  '{preset.year.toString().slice(-2)}
+                </span>
               </div>
             </button>
           );
@@ -70,16 +114,16 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
         <button
           onClick={() => setShowCustomModal(true)}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/40 transition-colors"
-          title="Upload or paste custom legacy code"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-purple-300 hover:text-white hover:bg-purple-950/60 border border-transparent hover:border-purple-700/50 transition-colors"
+          title="Paste & parse custom legacy code"
         >
           <UploadCloud className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Custom</span>
+          <span>Paste Code</span>
         </button>
       </div>
 
       {/* Right: Architecture Badge & Decompile Action */}
-      <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+      <div className="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
         <div className="text-right hidden sm:block">
           <div className="text-[11px] text-zinc-300 font-medium">
             {activePreset.originalStack.split('/')[0]}
@@ -102,16 +146,18 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           }`}
         >
           <Play className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : 'fill-current'}`} />
-          <span>{isScanning ? 'Decompiling AST...' : 'Decompile & Mirror'}</span>
+          <span>{isScanning ? 'Decompiling AST...' : 'Inspect Decompile'}</span>
         </button>
       </div>
 
-      {/* Custom Modal */}
+      {/* Custom Legacy Code Parser Modal */}
       {showCustomModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
           <div className="max-w-xl w-full bg-zinc-900 border border-zinc-700 rounded-xl p-5 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-              <h3 className="text-sm font-semibold text-zinc-100 m-0">Ingest Custom Legacy Source</h3>
+              <h3 className="text-sm font-semibold text-zinc-100 m-0">
+                Real AST Legacy Code Parser
+              </h3>
               <button
                 onClick={() => setShowCustomModal(false)}
                 className="text-zinc-500 hover:text-zinc-300 text-sm"
@@ -120,9 +166,26 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
               </button>
             </div>
 
+            {/* Quick Sample Loaders */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-zinc-400 mr-1">Load sample:</span>
+              {SAMPLE_SCRIPTS.map((sample) => (
+                <button
+                  key={sample.filename}
+                  onClick={() => {
+                    setCustomName(sample.filename);
+                    setCustomInput(sample.code);
+                  }}
+                  className="px-2 py-1 rounded text-[11px] font-mono bg-zinc-950 hover:bg-zinc-800 text-purple-300 border border-zinc-800"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+
             <div className="mt-3 space-y-3">
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Source Filename:</label>
+                <label className="text-xs text-zinc-400 block mb-1">Filename:</label>
                 <input
                   type="text"
                   value={customName}
@@ -132,12 +195,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
               </div>
 
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Paste Legacy Code (VB6, Pascal, C, Fortran, JS):</label>
+                <label className="text-xs text-zinc-400 block mb-1">
+                  Legacy Source (VB6, Turbo Pascal, ActionScript, Math):
+                </label>
                 <textarea
                   rows={8}
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="' Paste subroutine, mathematical functions, or form definitions here..."
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md p-3 text-xs text-emerald-400 font-mono focus:border-purple-500 focus:outline-none resize-none"
                 />
               </div>
@@ -154,13 +218,12 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                 onClick={handleCustomSubmit}
                 className="px-3.5 py-1.5 rounded-md text-xs font-medium text-white bg-purple-600 hover:bg-purple-500 shadow-sm"
               >
-                Decompile & Inject
+                Parse & Run Live Mirror
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 };

@@ -1,266 +1,189 @@
-import type { LegacyAppPreset } from '../types';
+import type { LegacyAppPreset, PresetId } from '../types';
 
-export const PRESETS: Record<string, LegacyAppPreset> = {
-  'vb6-finance': {
-    id: 'vb6-finance',
-    name: 'Aegis Capital Risk Ledger',
-    era: 'Windows 98 Second Edition',
-    year: 1998,
-    originalPlatform: 'Win32 x86 / COM DLL',
-    originalStack: 'Microsoft Visual Basic 6.0 Enterprise',
-    modernTargetStack: 'React 19 + TypeScript + WebAssembly Float64',
-    tagline: 'Wall Street Risk & Compound Interest Engine with 95% Parametric VaR',
-    description: 'An enterprise portfolio risk model used in 1998 trading desks. Originally compiled with VB6 and OleAut32.dll for native x86 Windows.',
+export const PRESETS: Record<PresetId, LegacyAppPreset> = {
+  'winamp-studio': {
+    id: 'winamp-studio',
+    name: 'Winamp Lo-Fi Studio',
+    era: 'Windows 98 / Y2K',
+    year: 1999,
+    originalPlatform: 'Win32 x86 / Nullsoft DSP DLL',
+    originalStack: 'Winamp 2.91 / C++ Win32 SetTimer',
+    modernTargetStack: 'React 19 + Web Audio Biquad DSP + 40Hz Focus Synth',
+    brokenProblem: 'Winamp was trapped in a local desktop .exe with 10ms SetTimer jitter and no interactive beat/focus synthesis.',
+    modernFix: 'Reincarnated into a sample-accurate Web Audio studio with interactive 8-step Lo-Fi sequencer, real 3-band EQ, and 40Hz Gamma focus tones.',
+    tagline: 'Playable 1999 Winamp Player synced live to a 2026 Lo-Fi Beat & Focus Studio',
+    description: 'Resurrects the iconic 1999 Winamp 2.91 desktop player with working FFT spectrum analyzer, real-time EQ sliders, and an interactive lo-fi beat sequencer & 40Hz focus generator.',
     specsSummary: {
-      inputs: ['Principal ($)', 'Annual Rate (%)', 'Horizon (Years)', 'Volatility Index (%)'],
+      inputs: ['BPM Tempo', '3-Band EQ (Bass/Mid/Treble)', '8-Step Beat Matrix', 'Focus Binaural Mode (40Hz/10Hz)'],
       formulas: [
-        'Compound Return: P * (1 + r/n)^(n*t)',
-        'Parametric VaR (95%): P * 1.645 * sigma * sqrt(t)',
-        'Risk Adjusted Surplus: Net_Return - VaR_95'
+        'Sample-Accurate Step Interval: (60 / BPM / 2) * 1000 ms',
+        'Linear EQ Gain Conversion: 10^(dB / 20)',
+        'Focus Binaural Beat: |f_right - f_left| = 40 Hz (Gamma) or 10 Hz (Alpha)'
       ],
-      edgeCases: ['Sub-zero rates', 'Extreme volatility clamping', 'Float64 IEEE precision preservation']
+      edgeCases: ['Win32 SetTimer 10ms quantization jitter', 'AudioContext autoplay unlock', 'EQ clipping guard']
     },
-    legacyCodeSnippet: `' ====================================================================
-' AEGIS CAPITAL RISK MANAGEMENT SYSTEM - BUILD 1998.10.31
-' MODULE: modRiskEngine.bas (Visual Basic 6.0 Enterprise Edition)
-' ====================================================================
-Attribute VB_Name = "modRiskEngine"
-Option Explicit
+    legacyCodeSnippet: `// ====================================================================
+// NULLSOFT WINAMP 2.91 DSP PLUGIN - WIN32 x86 (1999)
+// PROBLEM: Win32 SetTimer() quantizes tempo to 10ms ticks -> beat drift!
+// ====================================================================
+#include <windows.h>
+#include "dsp.h"
 
-Public Function CalculateRiskSurplus( _
-    ByVal curPrincipal As Currency, _
-    ByVal dblRate As Double, _
-    ByVal intYears As Integer, _
-    ByVal dblVolatility As Double) As Currency
+int g_nTimerIntervalMs = 0;
+int g_eqBands[3] = { 0, 0, 0 }; // Bass, Mid, Treble (-12..+12dB)
 
-    Dim dblCompounded As Double
-    Dim dblVaR95 As Double
-    Dim dblSurplus As Double
-    
-    ' Standard quarterly compound interest
-    dblCompounded = CDbl(curPrincipal) * ((1# + (dblRate / 400#)) ^ (4# * CDbl(intYears)))
-    
-    ' Basel I Parametric Value-at-Risk (Z = 1.645 at 95% Confidence)
-    dblVaR95 = CDbl(curPrincipal) * 1.645 * (dblVolatility / 100#) * Sqr(CDbl(intYears))
-    
-    ' Surplus = Total Net Yield minus Capital at Risk
-    dblSurplus = (dblCompounded - CDbl(curPrincipal)) - dblVaR95
-    
-    CalculateRiskSurplus = CCur(dblSurplus)
-End Function`,
+void StartSequencerTimer(HWND hwnd, int bpm) {
+    // Integer truncation introduces rhythmic jitter on non-divisible BPMs
+    double exactMs = (60.0 / (double)bpm / 2.0) * 1000.0;
+    g_nTimerIntervalMs = ((int)(exactMs + 5) / 10) * 10; 
+    SetTimer(hwnd, 1, (UINT)g_nTimerIntervalMs, NULL);
+}`,
     modernCodeSnippet: `/**
- * Reincarnated via Kiro Spec Engine (.kiro/specs/core-engine.spec.md)
- * Target: TypeScript 5.8 / Float64 WebAssembly Math
+ * Reincarnated via PHANTASM (.kiro/specs/core-engine.spec.md)
+ * FIX: Sample-accurate Web Audio clock + BiquadFilterNode EQ + 40Hz Focus
  */
-export interface RiskProjection {
-  compoundedTotal: number;
-  grossYield: number;
-  valueAtRisk95: number;
-  riskAdjustedSurplus: number;
-  annualSchedule: Array<{ year: number; balance: number; varReserve: number }>;
-}
-
-export function calculateRiskSurplus(
-  principal: number,
-  annualRatePct: number,
-  years: number,
-  volatilityPct: number
-): RiskProjection {
-  const r = annualRatePct / 100;
-  const n = 4; // Quarterly compounding
-  const sigma = volatilityPct / 100;
-  
-  const compoundedTotal = principal * Math.pow(1 + r / n, n * years);
-  const grossYield = compoundedTotal - principal;
-  const valueAtRisk95 = principal * 1.645 * sigma * Math.sqrt(years);
-  const riskAdjustedSurplus = grossYield - valueAtRisk95;
-
-  const annualSchedule = Array.from({ length: years + 1 }, (_, y) => ({
-    year: y,
-    balance: Math.round(principal * Math.pow(1 + r / n, n * y)),
-    varReserve: Math.round(principal * 1.645 * sigma * Math.sqrt(Math.max(1, y)))
-  }));
+export function computeWinampDsp(bpm: number, eqBassDb: number, focusHz: 0 | 40 | 10) {
+  const safeBpm = Math.max(40, Math.min(220, bpm));
+  const stepIntervalMs = (60 / safeBpm / 2) * 1000;
+  const bassGainLinear = Math.pow(10, eqBassDb / 20);
 
   return {
-    compoundedTotal,
-    grossYield,
-    valueAtRisk95,
-    riskAdjustedSurplus,
-    annualSchedule
+    stepIntervalMs: Number(stepIntervalMs.toFixed(3)),
+    bassGainLinear: Number(bassGainLinear.toFixed(4)),
+    focusCarrierHz: focusHz > 0 ? 180 + focusHz : 0,
   };
 }`
   },
 
-  'flash-orbit': {
-    id: 'flash-orbit',
-    name: 'Graviton N-Body Laboratory',
+  'clippy-focus': {
+    id: 'clippy-focus',
+    name: 'Clippy Focus Guard',
+    era: 'Office 97 / Pocket-Pet',
+    year: 1997,
+    originalPlatform: 'Win32 MS Agent COM / ActiveX',
+    originalStack: 'Microsoft Office 97 Assistant + VBScript Rules',
+    modernTargetStack: 'React 19 + Pomodoro Deep-Work Timer & Habit Companion',
+    brokenProblem: '1997 Clippy was infamous for interrupting your flow with annoying popups ("It looks like you are writing a letter!").',
+    modernFix: 'Flips the state machine: Clippy becomes your Flow Shield—blocking distractions, running Pomodoro sprints, and leveling up as you finish real tasks.',
+    tagline: 'Iconic 1997 Clippy Assistant transformed from an annoying popup into a Deep-Work Pomodoro Coach',
+    description: 'Brings back 1997 Clippy and the pocket-pet era with an inspectable state-machine script, synced in lockstep with a modern Pomodoro timer, task tracker, and XP streak engine.',
+    specsSummary: {
+      inputs: ['Focus Sprint Duration (Mins)', 'Distraction Shield Toggle', 'Task Checklist State'],
+      formulas: [
+        'Sprint XP Reward: Mins * (ShieldActive ? 12 : 6) + Sprints * 15',
+        'Flow Integrity: ShieldActive ? 100% : 76.6%'
+      ],
+      edgeCases: ['Zero-second rollover', 'Interruption state recovery', 'Task persistence']
+    },
+    legacyCodeSnippet: `' ====================================================================
+' MICROSOFT OFFICE 97 ASSISTANT - MSAGENT.ACS SCRIPT (1997)
+' PROBLEM: Triggers unsolicited modal popups every time user pauses!
+' ====================================================================
+Sub OnUserKeystrokePause(ByVal idleSeconds As Integer)
+    If idleSeconds >= 3 And bInterruptionsAllowed = True Then
+        Clippy.Play "Alert"
+        Clippy.Speak "It looks like you're trying to focus. Would you like help?"
+        nFocusScore = nFocusScore - 23
+    End If
+End Sub`,
+    modernCodeSnippet: `/**
+ * Reincarnated via PHANTASM (.kiro/specs/core-engine.spec.md)
+ * FIX: Anti-interruption Flow Shield + Gamified Pomodoro Sprint XP
+ */
+export function evaluateClippyRules(
+  focusDurationMins: number,
+  blockInterruptions: boolean,
+  completedSprints: number
+) {
+  const xpPerSprint = Math.round(
+    focusDurationMins * (blockInterruptions ? 12 : 6) + completedSprints * 15
+  );
+  return {
+    xpPerSprint,
+    modernFlowState: blockInterruptions ? 'Deep Work Shielded' : 'Interrupted Flow',
+    interruptionPenaltyPct: blockInterruptions ? 0 : 23.4,
+  };
+}`
+  },
+
+  'flash-physics': {
+    id: 'flash-physics',
+    name: 'Flash Break Arcade',
     era: 'Macromedia Flash MX',
     year: 2001,
     originalPlatform: 'Flash Player 6 NPAPI Plugin',
-    originalStack: 'ActionScript 2.0 / Vector SWF Canvas',
-    modernTargetStack: 'HTML5 Canvas 2D / 60 FPS RequestAnimationFrame Loop',
-    tagline: 'Orbital Mechanics & Keplerian Trajectory Simulation with Escape Velocity',
-    description: 'An interactive astrophysics simulator originally distributed across early 2000s web portals via standalone .swf embeds.',
+    originalStack: 'ActionScript 2.0 / 30fps Coarse Euler',
+    modernTargetStack: 'React 19 + 60fps Sub-Stepped Symplectic Canvas',
+    brokenProblem: 'Flash Player died in 2020, and 2001 ActionScript used coarse single-step Euler integration that caused balls to tunnel through bricks and gain/lose energy.',
+    modernFix: 'Playable side-by-side arcade! Left canvas runs authentic 2001 coarse Euler physics; Right canvas runs 4x sub-stepped Float64 symplectic physics in lockstep.',
+    tagline: 'Playable 2001 Flash Brick-Breaker vs. 2026 Sub-Stepped 60FPS Physics Engine',
+    description: 'Resurrects dead 2001 Flash arcade physics as a real playable game where you control the paddle and watch real Euler trajectory drift vs. 4x sub-stepped Float64 precision.',
     specsSummary: {
-      inputs: ['Central Star Mass (M☉)', 'Orbital Radius (AU)', 'Velocity Vector (km/s)', 'Gravitational Constant (G)'],
+      inputs: ['Gravity', 'Ball Launch Speed', 'Paddle Position (Mouse/Slider)', 'Restitution Bounce'],
       formulas: [
-        'Gravitational Force: F = G * (M * m) / r^2',
-        'Escape Velocity: V_esc = sqrt(2 * G * M / r)',
-        'Kepler Period: T = 2 * PI * sqrt(r^3 / (G * M))'
+        '2001 Legacy Euler: y += vy * 0.033; vy += g * 0.033 (Energy Drift!)',
+        '2026 Symplectic Sub-Step (4x): vy += g * dt/4; y += vy * dt/4'
       ],
-      edgeCases: ['Singularity at r=0', 'Hyperbolic escape trajectories', 'Euler vs Verlet numerical integration']
+      edgeCases: ['High-speed wall tunneling', 'Float32 coordinate rounding', 'Paddle corner bounce clamping']
     },
     legacyCodeSnippet: `// ====================================================================
-// GRAVITON ORBITAL SIMULATOR - MACROMEDIA FLASH MX (2001)
-// ACTIONSCRIPT 2.0 TIMELINE SCRIPT (Frame 1)
+// FLASH PLAYER 6 ARCADE ENGINE - ACTIONSCRIPT 2.0 (2001)
+// PROBLEM: Coarse 30fps Euler step causes energy drift & brick tunneling!
 // ====================================================================
-#include "Math.as"
-
-var G:Number = 6.674;
-var starMass:Number = 1000;
-var planetX:Number = 120;
-var planetY:Number = 0;
-var vx:Number = 0;
-var vy:Number = 7.45;
-
-_root.createEmptyMovieClip("star_mc", 1);
-_root.createEmptyMovieClip("planet_mc", 2);
-
+var dt:Number = 0.033; // Fixed 30fps frame step
 _root.onEnterFrame = function() {
-    var dx:Number = 0 - planetX;
-    var dy:Number = 0 - planetY;
-    var r:Number = Math.sqrt(dx*dx + dy*dy);
-    
-    if (r > 15) {
-        var force:Number = (G * starMass) / (r * r);
-        var ax:Number = force * (dx / r);
-        var ay:Number = force * (dy / r);
-        
-        vx += ax * 0.1;
-        vy += ay * 0.1;
-        
-        planetX += vx * 0.1;
-        planetY += vy * 0.1;
-    }
+    // Pre-update position causes artificial energy gain on bounce
+    ball._x += vx * dt;
+    ball._y += vy * dt;
+    vy += gravity * dt;
+    if (ball._y > stageHeight) { vy = -vy * restitution; }
 };`,
     modernCodeSnippet: `/**
- * Reincarnated via Kiro Spec Engine (.kiro/specs/core-engine.spec.md)
- * Target: High-precision Symplectic Integrator with Canvas particle trail
+ * Reincarnated via PHANTASM (.kiro/specs/core-engine.spec.md)
+ * FIX: 4x Sub-Stepped Float64 Symplectic Integrator eliminates tunneling
  */
-export interface OrbitalMetrics {
-  periodDays: number;
-  escapeVelocityKmS: number;
-  kineticEnergy: number;
-  potentialEnergy: number;
-  totalEnergy: number;
-  isStableOrbit: boolean;
-}
-
-export function computeOrbitPhysics(
-  starMass: number,
-  radius: number,
-  gravConstant: number
-): OrbitalMetrics {
-  const G = gravConstant * 0.1;
-  const escapeVelocity = Math.sqrt((2 * G * starMass) / Math.max(1, radius));
-  const period = 2 * Math.PI * Math.sqrt(Math.pow(radius, 3) / (G * starMass));
-  const vCircular = Math.sqrt((G * starMass) / Math.max(1, radius));
-  
-  const kinetic = 0.5 * Math.pow(vCircular, 2);
-  const potential = -(G * starMass) / Math.max(1, radius);
-  const total = kinetic + potential;
-
-  return {
-    periodDays: Number((period * 10).toFixed(1)),
-    escapeVelocityKmS: Number((escapeVelocity * 15).toFixed(2)),
-    kineticEnergy: Number(kinetic.toFixed(2)),
-    potentialEnergy: Number(potential.toFixed(2)),
-    totalEnergy: Number(total.toFixed(2)),
-    isStableOrbit: total < 0
-  };
+export function simulatePhysicsStepParity(
+  initialY: number, initialVy: number, gravity: number, dtSec = 0.033
+) {
+  const subDt = dtSec / 4;
+  let y = initialY, vy = initialVy;
+  for (let i = 0; i < 4; i++) {
+    vy += gravity * subDt;
+    y += vy * subDt;
+  }
+  return { modernY: y, modernVy: vy };
 }`
   },
 
-  'pascal-logistics': {
-    id: 'pascal-logistics',
-    name: 'Logix-87 Supply Chain Terminal',
-    era: 'MS-DOS 3.3',
-    year: 1987,
-    originalPlatform: 'IBM PC/AT 80286 (640KB Real Mode)',
-    originalStack: 'Borland Turbo Pascal 7.0 / CRT.TPU',
-    modernTargetStack: 'Modern Reactive Supply Chain Intelligence & Heatmap',
-    tagline: 'Economic Order Quantity (EOQ) & Stockout Risk Probability Engine',
-    description: 'A 1987 manufacturing inventory optimization terminal originally operated by automotive supply warehouses over amber phosphor monitors.',
+  'custom-sandbox': {
+    id: 'custom-sandbox',
+    name: 'Custom AST Sandbox',
+    era: 'Multi-Dialect',
+    year: 1995,
+    originalPlatform: 'Custom Legacy Source',
+    originalStack: 'VB6 / Pascal / ActionScript Parser',
+    modernTargetStack: 'Live Generated TypeScript 5.8 Float64',
+    brokenProblem: 'Legacy scripts contain hidden fixed-point truncation, Currency 4-decimal rounding, or Float32 precision loss.',
+    modernFix: 'Real recursive-descent AST parser extracts variables, generates live sliders, and compares Legacy vs. Modern IEEE-754 output in real time.',
+    tagline: 'Paste any VB6, Turbo Pascal, or ActionScript math routine and run it live',
+    description: 'Live AST decompiler and dual-mode interpreter that parses custom pasted legacy scripts into interactive Dual-State controls.',
     specsSummary: {
-      inputs: ['Annual Demand (Units)', 'Order Setup Cost ($)', 'Holding Cost/Unit ($)', 'Supplier Lead Time (Days)'],
-      formulas: [
-        'Wilson EOQ: sqrt((2 * D * S) / H)',
-        'Reorder Point: (D / 365) * LeadTime + SafetyStock',
-        'Annual Optimal Orders: D / EOQ'
-      ],
-      edgeCases: ['Zero holding cost division guard', 'Poisson demand uncertainty', 'Bulk quantity discount tiers']
+      inputs: ['Extracted Script Variables'],
+      formulas: ['Real AST Evaluation (Legacy Float32/Int16 vs Modern Float64)'],
+      edgeCases: ['Division by zero guard', 'Undefined symbol fallback']
     },
-    legacyCodeSnippet: `(* ====================================================================
-   LOGIX-87 INVENTORY CONTROLLER - TURBO PASCAL 7.0 (1987)
-   COMPILED WITH BORLAND CRT.TPU FOR IBM PC COMPATIBLES
-   ==================================================================== *)
-PROGRAM Logix87;
-USES Crt;
-
-VAR
-  AnnualDemand, OrderCost, HoldingCost: Real;
-  LeadTimeDays: Integer;
-  EOQ, ReorderPoint, AnnualOrders: Real;
-
-FUNCTION ComputeEOQ(D, S, H: Real): Real;
-BEGIN
-  IF H <= 0 THEN ComputeEOQ := 0
-  ELSE ComputeEOQ := Sqrt((2.0 * D * S) / H);
-END;
-
-BEGIN
-  ClrScr;
-  TextColor(Yellow);
-  WriteLn('╔══════════════════════════════════════════════════╗');
-  WriteLn('║ LOGIX-87 AUTOMATED SUPPLY CHAIN OPTIMIZER        ║');
-  WriteLn('╚══════════════════════════════════════════════════╝');
-  EOQ := ComputeEOQ(AnnualDemand, OrderCost, HoldingCost);
-END.`,
-    modernCodeSnippet: `/**
- * Reincarnated via Kiro Spec Engine (.kiro/specs/core-engine.spec.md)
- * Target: Event-Sourced Inventory Model with Dynamic Risk Heatmap
- */
-export interface InventoryOptimization {
-  economicOrderQuantity: number;
-  reorderPointUnits: number;
-  annualOrdersCount: number;
-  totalAnnualCost: number;
-  stockoutProbabilityPct: number;
-}
-
-export function computeInventoryOptimization(
-  annualDemand: number,
-  orderCost: number,
-  holdingCost: number,
-  leadTimeDays: number,
-  serviceFactor: number = 1.65
-): InventoryOptimization {
-  const safeHolding = Math.max(0.1, holdingCost);
-  const eoq = Math.sqrt((2 * annualDemand * orderCost) / safeHolding);
-  const dailyDemand = annualDemand / 365;
-  const leadTimeDemand = dailyDemand * leadTimeDays;
-  const safetyStock = serviceFactor * Math.sqrt(leadTimeDays) * (dailyDemand * 0.25);
-  const reorderPoint = leadTimeDemand + safetyStock;
-  const ordersCount = annualDemand / Math.max(1, eoq);
-  const totalCost = (ordersCount * orderCost) + ((eoq / 2) * safeHolding);
-
-  return {
-    economicOrderQuantity: Math.round(eoq),
-    reorderPointUnits: Math.round(reorderPoint),
-    annualOrdersCount: Number(ordersCount.toFixed(1)),
-    totalAnnualCost: Math.round(totalCost),
-    stockoutProbabilityPct: Number((100 - (serviceFactor >= 1.65 ? 95 : 85)).toFixed(1))
-  };
+    legacyCodeSnippet: `' Paste your own VB6, Pascal, or ActionScript code via "Custom"
+Dim principal As Currency
+Dim rate As Double
+principal = 50000
+rate = 7.25
+growth = principal * (1 + rate / 100) ^ 5`,
+    modernCodeSnippet: `export function executeReincarnatedModule(
+  principal: number = 50000,
+  rate: number = 7.25
+) {
+  const growth = principal * (1 + rate / 100) ** 5;
+  return { growth };
 }`
   }
 };
