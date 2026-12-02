@@ -74,9 +74,9 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   };
 
   return (
-    <div className="border-b border-zinc-800/80 bg-zinc-950 px-4 lg:px-6 py-2.5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+    <div className="border-b border-zinc-800/80 bg-zinc-950 px-4 lg:px-6 py-2.5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5">
       {/* Left: Segmented Famous Dead-Tech Switcher */}
-      <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-zinc-900/90 border border-zinc-800">
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-zinc-900/90 border border-zinc-800 shrink-0">
         {mainPresets.map((preset) => {
           const isActive = preset.id === activePresetId;
           const Icon =
@@ -95,40 +95,40 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                 sound.playEraTransition();
                 onSelectPreset(preset.id);
               }}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap shrink-0 transition-all ${
                 isActive
                   ? 'bg-zinc-800 text-zinc-100 font-medium shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-purple-400' : 'text-zinc-500'}`} />
-              <div className="flex items-baseline gap-1.5">
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-purple-400' : 'text-zinc-500'}`} />
+              <span className="flex items-baseline gap-1">
                 <span>{preset.name}</span>
                 <span className="text-[10px] font-mono text-zinc-500">
                   '{preset.year.toString().slice(-2)}
                 </span>
-              </div>
+              </span>
             </button>
           );
         })}
 
         <button
           onClick={() => setShowCustomModal(true)}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-purple-300 hover:text-white hover:bg-purple-950/60 border border-transparent hover:border-purple-700/50 transition-colors"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap shrink-0 text-purple-300 hover:text-white hover:bg-purple-950/60 border border-transparent hover:border-purple-700/50 transition-colors"
           title="Paste & parse custom legacy code"
         >
-          <UploadCloud className="w-3.5 h-3.5" />
+          <UploadCloud className="w-3.5 h-3.5 shrink-0" />
           <span>Paste Code</span>
         </button>
       </div>
 
       {/* Right: Architecture Badge & Decompile Action */}
-      <div className="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
-        <div className="text-right hidden sm:block">
-          <div className="text-[11px] text-zinc-300 font-medium">
+      <div className="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-end min-w-0">
+        <div className="text-right hidden xl:block max-w-[230px]">
+          <div className="text-[11px] text-zinc-300 font-medium truncate">
             {activePreset.originalStack.split('/')[0]}
           </div>
-          <div className="text-[10px] text-zinc-500 font-mono">
+          <div className="text-[10px] text-zinc-500 font-mono truncate">
             ➔ {activePreset.modernTargetStack.split('+')[0]}
           </div>
         </div>
@@ -139,7 +139,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             onDecompile();
           }}
           disabled={isScanning}
-          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium text-white transition-all shadow-sm ${
+          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium text-white whitespace-nowrap shrink-0 transition-all shadow-sm ${
             isScanning
               ? 'bg-purple-900/60 cursor-wait text-purple-200'
               : 'bg-purple-600 hover:bg-purple-500 active:scale-95'
