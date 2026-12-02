@@ -77,14 +77,14 @@ export function simulatePhysicsStepParity(
   const legacyVy = f32(initialVy + f32(gravity * dtSec));
   const legacyY = f32(initialY + f32(initialVy * dtSec)); // Euler uses pre-update velocity!
 
-  // 2026 Modern Symplectic 4x Sub-stepping in Float64
+  // 2026 Modern Velocity-Verlet 4x Sub-stepping in Float64 (exact for constant acceleration)
   const subSteps = 4;
   const subDt = dtSec / subSteps;
   let modernY = initialY;
   let modernVy = initialVy;
   for (let i = 0; i < subSteps; i++) {
+    modernY += modernVy * subDt + 0.5 * gravity * subDt * subDt;
     modernVy += gravity * subDt;
-    modernY += modernVy * subDt;
   }
 
   const absDiff = Math.abs(modernY - legacyY);

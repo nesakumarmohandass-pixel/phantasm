@@ -4,12 +4,15 @@ export type TokenType =
   | 'NUMBER'
   | 'IDENT'
   | 'OP'
+  | 'CMP'
+  | 'QUESTION'
+  | 'COLON'
   | 'LPAREN'
   | 'RPAREN'
   | 'COMMA'
   | 'EOF';
 
-interface Token {
+export interface Token {
   type: TokenType;
   value: string;
 }
@@ -19,6 +22,7 @@ export type ExprNode =
   | { kind: 'var'; name: string }
   | { kind: 'unary'; op: string; arg: ExprNode }
   | { kind: 'binary'; op: string; left: ExprNode; right: ExprNode }
+  | { kind: 'cond'; test: ExprNode; consequent: ExprNode; alternate: ExprNode }
   | { kind: 'call'; fn: string; args: ExprNode[] };
 
 const BUILTIN_FNS = new Set([
@@ -39,7 +43,7 @@ const BUILTIN_FNS = new Set([
   'pow',
 ]);
 
-/** Tokenize a mathematical or legacy expression string */
+/** Tokenize a mathematical or legacy expression string (including comparisons & ternary) */
 export function tokenizeExpression(input: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
@@ -69,11 +73,40 @@ export function tokenizeExpression(input: string): Token[] {
       const lower = idStr.toLowerCase();
       if (lower === 'mod') {
         tokens.push({ type: 'OP', value: '%' });
+      } else if (lower === 'and') {
+        tokens.push({ type: 'CMP', value: '&&' });
+      } else if (lower === 'or') {
+        tokens.push({ type: 'CMP', value: '||' });
       } else {
-        // Normalize Math.sqrt -> sqrt
         const clean = lower.startsWith('math.') ? lower.slice(5) : idStr;
         tokens.push({ type: 'IDENT', value: clean });
       }
+      continue;
+    }
+
+    // Multi-char comparison operators: >=, <=, <>, !=, ==
+    const two = input.slice(i, i + 2);
+    if (two === '>=' || two === '<=' || two === '<>' || two === '!=' || two === '==') {
+      tokens.push({ type: 'CMP', value: two === '<>' ? '!=' : two });
+      i += 2;
+      continue;
+    }
+
+    if (ch === '>' || ch === '<' || ch === '=') {
+      tokens.push({ type: 'CMP', value: ch === '=' ? '==' : ch });
+      i++;
+      continue;
+    }
+
+    if (ch === '?') {
+      tokens.push({ type: 'QUESTION', value: '?' });
+      i++;
+      continue;
+    }
+
+    if (ch === ':') {
+      tokens.push({ type: 'COLON', value: ':' });
+      i++;
       continue;
     }
 
@@ -101,7 +134,6 @@ export function tokenizeExpression(input: string): Token[] {
       continue;
     }
 
-    // Skip unknown punctuation (e.g., VB6 # suffix like 1# or type markers)
     i++;
   }
 
@@ -109,13 +141,51 @@ export function tokenizeExpression(input: string): Token[] {
   return tokens;
 }
 
-/** Recursive-descent AST parser for expressions */
+/** Recursive-descent AST parser supporting arithmetic, comparisons, and ternary conditionals */
 export function parseExpression(expr: string): ExprNode {
   const tokens = tokenizeExpression(expr);
   let pos = 0;
 
   const peek = () => tokens[pos];
   const consume = () => tokens[pos++];
+
+  function parseConditional(): ExprNode {
+    const test = parseLogical();
+    if (peek().type === 'QUESTION') {
+      consume();
+      const consequent = parseConditional();
+      if (peek().type === 'COLON') {
+        consume();
+      }
+      const alternate = parseConditional();
+      return { kind: 'cond', test, consequent, alternate };
+    }
+    return test;
+  }
+
+  function parseLogical(): ExprNode {
+    let left = parseComparison();
+    while (peek().type === 'CMP' && (peek().value === '&&' || peek().value === '||')) {
+      const op = consume().value;
+      const right = parseComparison();
+      left = { kind: 'binary', op, left, right };
+    }
+    return left;
+  }
+
+  function parseComparison(): ExprNode {
+    let left = parseAddSub();
+    while (
+      peek().type === 'CMP' &&
+      peek().value !== '&&' &&
+      peek().value !== '||'
+    ) {
+      const op = consume().value;
+      const right = parseAddSub();
+      left = { kind: 'binary', op, left, right };
+    }
+    return left;
+  }
 
   function parseAddSub(): ExprNode {
     let left = parseMulDiv();
@@ -144,7 +214,7 @@ export function parseExpression(expr: string): ExprNode {
     let left = parseUnary();
     if (peek().type === 'OP' && peek().value === '^') {
       consume();
-      const right = parsePower(); // Right-associative
+      const right = parsePower();
       left = { kind: 'binary', op: '^', left, right };
     }
     return left;
@@ -169,13 +239,13 @@ export function parseExpression(expr: string): ExprNode {
     if (tok.type === 'IDENT') {
       consume();
       if (peek().type === 'LPAREN') {
-        consume(); // '('
+        consume();
         const args: ExprNode[] = [];
         if (peek().type !== 'RPAREN') {
-          args.push(parseAddSub());
+          args.push(parseConditional());
           while (peek().type === 'COMMA') {
             consume();
-            args.push(parseAddSub());
+            args.push(parseConditional());
           }
         }
         if (peek().type === 'RPAREN') consume();
@@ -186,7 +256,7 @@ export function parseExpression(expr: string): ExprNode {
 
     if (tok.type === 'LPAREN') {
       consume();
-      const inner = parseAddSub();
+      const inner = parseConditional();
       if (peek().type === 'RPAREN') consume();
       return inner;
     }
@@ -195,7 +265,7 @@ export function parseExpression(expr: string): ExprNode {
     return { kind: 'number', value: 0 };
   }
 
-  return parseAddSub();
+  return parseConditional();
 }
 
 function roundToLegacyPrecision(
@@ -240,6 +310,13 @@ export function evaluateAst(
       return quantize(node.op === '-' ? -v : v);
     }
 
+    case 'cond': {
+      const testVal = evaluateAst(node.test, env, mode);
+      return testVal !== 0
+        ? evaluateAst(node.consequent, env, mode)
+        : evaluateAst(node.alternate, env, mode);
+    }
+
     case 'binary': {
       const l = evaluateAst(node.left, env, mode);
       const r = evaluateAst(node.right, env, mode);
@@ -256,6 +333,22 @@ export function evaluateAst(
           return r === 0 ? 0 : quantize(l % r);
         case '^':
           return quantize(Math.pow(l, r));
+        case '>':
+          return l > r ? 1 : 0;
+        case '<':
+          return l < r ? 1 : 0;
+        case '>=':
+          return l >= r ? 1 : 0;
+        case '<=':
+          return l <= r ? 1 : 0;
+        case '==':
+          return l === r ? 1 : 0;
+        case '!=':
+          return l !== r ? 1 : 0;
+        case '&&':
+          return l !== 0 && r !== 0 ? 1 : 0;
+        case '||':
+          return l !== 0 || r !== 0 ? 1 : 0;
         default:
           return 0;
       }
@@ -301,6 +394,22 @@ export function evaluateAst(
   }
 }
 
+export function countAstNodes(node: ExprNode): number {
+  switch (node.kind) {
+    case 'number':
+    case 'var':
+      return 1;
+    case 'unary':
+      return 1 + countAstNodes(node.arg);
+    case 'binary':
+      return 1 + countAstNodes(node.left) + countAstNodes(node.right);
+    case 'cond':
+      return 1 + countAstNodes(node.test) + countAstNodes(node.consequent) + countAstNodes(node.alternate);
+    case 'call':
+      return 1 + node.args.reduce((sum, a) => sum + countAstNodes(a), 0);
+  }
+}
+
 function collectIdentifiers(node: ExprNode, out: Set<string>): void {
   if (node.kind === 'var') {
     const low = node.name.toLowerCase();
@@ -312,6 +421,10 @@ function collectIdentifiers(node: ExprNode, out: Set<string>): void {
   } else if (node.kind === 'binary') {
     collectIdentifiers(node.left, out);
     collectIdentifiers(node.right, out);
+  } else if (node.kind === 'cond') {
+    collectIdentifiers(node.test, out);
+    collectIdentifiers(node.consequent, out);
+    collectIdentifiers(node.alternate, out);
   } else if (node.kind === 'call') {
     node.args.forEach((a) => collectIdentifiers(a, out));
   }
@@ -323,6 +436,24 @@ function stripLegacyTypeCast(expr: string): string {
     .replace(/(\d+(?:\.\d+)?)#/g, '$1')
     .replace(/;+$/, '')
     .trim();
+}
+
+/** Convert inline `IF cond THEN target = a ELSE target = b` into `target = (cond) ? (a) : (b)` */
+function normalizeLegacyConditionalLine(line: string): string {
+  const assignCond = line.match(
+    /^IF\s+(.+?)\s+THEN\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*(?::=|=)\s*(.+?)\s+ELSE\s+(?:\2\s*(?::=|=)\s*)?(.+)$/i
+  );
+  if (assignCond) {
+    const [, cond, target, thenExpr, elseExpr] = assignCond;
+    return `${target} = (${cond}) ? (${thenExpr}) : (${elseExpr})`;
+  }
+
+  // Handle `target = IF cond THEN a ELSE b`
+  const inlineTernary = line.replace(
+    /\bIF\s+(.+?)\s+THEN\s+(.+?)\s+ELSE\s+(.+)$/i,
+    '($1) ? ($2) : ($3)'
+  );
+  return inlineTernary;
 }
 
 /**
@@ -354,9 +485,9 @@ export function parseLegacyProgram(rawSource: string, filename: string): CustomP
   const defaultValues: Record<string, number> = {};
   const parseWarnings: string[] = [];
 
-  for (const line of lines) {
-    // Match "var x:Number = 100" or "x := expr;" or "x = expr"
-    const cleanLine = line
+  for (const rawLine of lines) {
+    const condNormalized = normalizeLegacyConditionalLine(rawLine);
+    const cleanLine = condNormalized
       .replace(/^(?:var|let|const|dim)\s+/i, '')
       .replace(/:\s*(?:Number|Real|Double|Currency|Integer|Single)/gi, '')
       .replace(/;$/, '')
@@ -375,14 +506,12 @@ export function parseLegacyProgram(rawSource: string, filename: string): CustomP
     }
   }
 
-  // Fallback if user pasted a standalone math formula without assignment
   if (assignments.length === 0 && lines.length > 0) {
-    const expr = stripLegacyTypeCast(lines[lines.length - 1]);
+    const expr = stripLegacyTypeCast(normalizeLegacyConditionalLine(lines[lines.length - 1]));
     assignments.push({ name: 'result', expression: expr });
     parseWarnings.push('No explicit assignment detected; evaluating final expression as `result`.');
   }
 
-  // Identify free input variables across all formula ASTs
   const definedOutputs = new Set(assignments.map((a) => a.name.toLowerCase()));
   const inputVars = new Set<string>(Object.keys(defaultValues));
 
@@ -406,12 +535,14 @@ export function parseLegacyProgram(rawSource: string, filename: string): CustomP
     variables.push({ name: 'x', defaultValue: 50 });
   }
 
-  // Generate clean TypeScript 5.8 target code
   const paramList = variables.map((v) => `  ${v.name}: number = ${v.defaultValue}`).join(',\n');
   const bodyLines = assignments
     .map((a) => {
       const jsExpr = a.expression
         .replace(/\^/g, '**')
+        .replace(/\bAND\b/gi, '&&')
+        .replace(/\bOR\b/gi, '||')
+        .replace(/<>/g, '!==')
         .replace(/\bSqr\s*\(/gi, 'Math.sqrt(')
         .replace(/\bSqrt\s*\(/gi, 'Math.sqrt(')
         .replace(/\bAbs\s*\(/gi, 'Math.abs(')
@@ -445,6 +576,48 @@ ${bodyLines}
   };
 }
 
+export interface AstInspectionReport {
+  dialect: CustomProgram['dialect'];
+  precisionMode: CustomProgram['legacyPrecisionMode'];
+  lineCount: number;
+  tokenCount: number;
+  astNodeCount: number;
+  variables: string[];
+  formulas: Array<{ name: string; expression: string; nodeCount: number }>;
+  sampleTokens: Token[];
+  generatedTypeScript: string;
+}
+
+/** Real AST inspection report used by SpectralScanner for live source analysis */
+export function inspectProgramAst(rawSource: string, filename: string): AstInspectionReport {
+  const prog = parseLegacyProgram(rawSource, filename);
+  const allTokens = tokenizeExpression(rawSource);
+  let totalNodes = 0;
+
+  const formulas = prog.outputs.map((out) => {
+    const ast = parseExpression(out.expression);
+    const nodeCount = countAstNodes(ast);
+    totalNodes += nodeCount;
+    return {
+      name: out.name,
+      expression: out.expression,
+      nodeCount,
+    };
+  });
+
+  return {
+    dialect: prog.dialect,
+    precisionMode: prog.legacyPrecisionMode,
+    lineCount: rawSource.split(/\r?\n/).length,
+    tokenCount: Math.max(0, allTokens.length - 1),
+    astNodeCount: totalNodes,
+    variables: prog.variables.map((v) => `${v.name}=${v.defaultValue}`),
+    formulas,
+    sampleTokens: allTokens.slice(0, 14),
+    generatedTypeScript: prog.generatedTypeScript,
+  };
+}
+
 /**
  * Evaluates a CustomProgram in BOTH independent runtimes (Legacy precision vs. Modern Float64)
  * and measures real execution time & mathematical drift.
@@ -473,7 +646,7 @@ export function runCustomProgramComparison(
     const ast = parseExpression(out.expression);
     let val = evaluateAst(ast, modernEnv, 'float64');
     if (induceChaos) {
-      val = val * 1.042; // Simulated migration precision defect
+      val = val * 1.042;
     }
     modernOutputs[out.name] = val;
     modernEnv[out.name] = val;

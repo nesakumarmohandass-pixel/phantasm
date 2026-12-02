@@ -46,6 +46,15 @@ var gravity:Number = 9.81;
 impactTime = Sqrt((2 * height) / gravity);
 impactSpeed = gravity * impactTime;`,
   },
+  {
+    label: 'VB6 IF/ELSE Tier',
+    filename: 'DiscountTier.bas',
+    code: `' Conditional Pricing Rule (VB6)
+Dim spend As Currency
+spend = 650
+IF spend >= 500 THEN discount = spend * 0.15 ELSE discount = spend * 0.05
+netTotal = spend - discount`,
+  },
 ];
 
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({

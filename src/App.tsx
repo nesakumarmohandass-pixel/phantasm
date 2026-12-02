@@ -411,7 +411,11 @@ export function App() {
       </footer>
 
       {isScanning && (
-        <SpectralScanner preset={activePreset} onComplete={() => setIsScanning(false)} />
+        <SpectralScanner
+          preset={activePreset}
+          customProgram={customProgram}
+          onComplete={() => setIsScanning(false)}
+        />
       )}
 
       {showSpecsModal && <SpecsModal onClose={() => setShowSpecsModal(false)} />}
